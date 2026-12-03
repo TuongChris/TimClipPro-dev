@@ -12,6 +12,8 @@ Dữ liệu KHÔNG đi đâu cả — server chỉ lắng nghe ở localhost tr�
 import os
 import shutil
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -37,6 +39,7 @@ import danh_sach_video
 import don_dep
 import kiem_video_con
 import lich_su
+import lich_tuan
 import luu_tru
 import maintenance_gate
 import outbox
@@ -3210,7 +3213,115 @@ def _trang_thong_ke() -> None:
             st.info("Chưa thấy video vi phạm nào" + (" trong khoảng ngày đã chọn." if tk_tu or tk_den else "."))
 
 
-# ---------------------------------------------------------------- MENU: 5 NHÓM, 15 TRANG (người dùng duyệt 23/11)
+def _trang_lich_tuan() -> None:
+    st.subheader("Tự đồng bộ kênh gốc mỗi tuần")
+    st.caption(
+        "Windows tự chạy lúc Thứ Hai 12:00 (máy tắt thì chạy bù khi bật lại): "
+        "đồng bộ từng kênh đang bật (chỉ tải video mới), rồi bổ sung clip mới vào ĐÚNG kho "
+        "của thư mục. Tool tự nhớ link mỗi lần bạn đồng bộ ở trang «Đồng bộ kênh gốc»."
+    )
+    try:
+        du_lieu = lich_tuan.doc(eng.data_dir)
+    except (ValueError, OSError, luu_tru.LoiDuLieu) as e:
+        st.error(f"Không đọc được lịch đồng bộ: {e}")
+        return
+
+    if st.session_state.pop("tai_lai_bang_lich_tuan", False):
+        st.session_state.pop("bang_lich_tuan", None)
+
+    hang = [{
+        "bat": bool(muc.get("bat", False)),
+        "kenh_url": muc["kenh_url"],
+        "thu_muc": muc["thu_muc"],
+        "lan_dong_bo": muc.get("lan_dong_bo", ""),
+        "ket_qua": muc.get("ket_qua", ""),
+    } for muc in du_lieu["kenh"]]
+    da_co = {lich_tuan.khoa_thu_muc(muc["thu_muc"]) for muc in hang}
+    for kho in eng.list_khos():
+        thu_muc = kho.get("thu_muc", "")
+        if not thu_muc or not thu_muc.strip().strip('"').strip():
+            continue
+        khoa_muc = lich_tuan.khoa_thu_muc(thu_muc)
+        if khoa_muc not in da_co:
+            hang.append({
+                "bat": False, "kenh_url": "", "thu_muc": thu_muc,
+                "lan_dong_bo": "", "ket_qua": "",
+            })
+            da_co.add(khoa_muc)
+
+    bang = pd.DataFrame(
+        hang, columns=["bat", "kenh_url", "thu_muc", "lan_dong_bo", "ket_qua"]
+    )
+    bang["bat"] = bang["bat"].astype(bool)
+    da_sua = st.data_editor(
+        bang, key="bang_lich_tuan", hide_index=True, num_rows="dynamic",
+        width="stretch", disabled=["lan_dong_bo", "ket_qua"],
+        column_config={
+            "bat": st.column_config.CheckboxColumn("Bật", default=False),
+            "kenh_url": st.column_config.TextColumn("Link kênh"),
+            "thu_muc": st.column_config.TextColumn("Thư mục kho"),
+            "lan_dong_bo": st.column_config.TextColumn("Lần đồng bộ gần nhất"),
+            "ket_qua": st.column_config.TextColumn("Kết quả"),
+        },
+    )
+    if st.button("💾 Lưu danh sách", key="luu_lich_tuan"):
+        def chuoi(gia_tri):
+            return "" if pd.isna(gia_tri) else str(gia_tri)
+
+        danh_sach = [{
+            "bat": False if pd.isna(muc["bat"]) else bool(muc["bat"]),
+            "kenh_url": chuoi(muc["kenh_url"]),
+            "thu_muc": chuoi(muc["thu_muc"]),
+        } for muc in da_sua.to_dict("records")]
+        try:
+            lich_tuan.dat_danh_sach(eng.data_dir, danh_sach)
+        except (ValueError, OSError, luu_tru.LoiDuLieu) as e:
+            st.error(f"Không lưu được danh sách: {e}")
+        else:
+            st.success("Đã lưu danh sách kênh.")
+            st.session_state.tai_lai_bang_lich_tuan = True
+            st.rerun()
+
+    lan_chay = du_lieu.get("lan_chay", {})
+    if lan_chay:
+        ma = lan_chay.get("ma_thoat", 0)
+        nhan = {0: "xong", 1: "có lỗi", 2: "bận/chờ", 3: "YouTube chặn"}.get(ma, "không rõ")
+        st.caption(
+            f"Lượt gần nhất: {lan_chay.get('bat_dau', '')} → "
+            f"{lan_chay.get('ket_thuc', '')} · mã {ma} ({nhan})."
+        )
+        with st.expander("Chi tiết lượt chạy gần nhất"):
+            st.text("\n".join(lan_chay.get("dong", [])))
+
+    try:
+        dang_chay = lich_tuan.dang_chay(eng.data_dir)
+    except OSError as e:
+        st.error(f"Không kiểm tra được khóa lịch đồng bộ: {e}")
+        dang_chay = True
+    else:
+        if dang_chay:
+            st.info("Đang chạy…")
+
+    if st.button("▶️ Chạy ngay", key="chay_lich_tuan", disabled=dang_chay):
+        thu_muc_ma = os.path.dirname(os.path.abspath(__file__))
+        try:
+            subprocess.Popen(
+                [sys.executable, os.path.join(thu_muc_ma, "cli.py"), "dongbo-tuan"],
+                cwd=thu_muc_ma, env={**os.environ, "TIMCLIP_CHO_DONG_CUA_SO": "1"},
+                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+            )
+        except OSError as e:
+            st.error(f"Không mở được cửa sổ đồng bộ: {e}")
+        else:
+            st.success(
+                "Đã mở cửa sổ đồng bộ. Kết quả hiện ở đây khi xong; bấm «🔄 Tải lại» để xem."
+            )
+    if st.button("🔄 Tải lại", key="tai_lai_lich_tuan"):
+        st.session_state.tai_lai_bang_lich_tuan = True
+        st.rerun()
+
+
+# ---------------------------------------------------------------- MENU: 5 NHÓM, 16 TRANG (thêm lịch tuần D-69)
 _TRANG = {
     "🔎 Quét vi phạm": [
         st.Page(_trang_quet_youtube, title="Quét YouTube", icon="▶️", url_path="quet-youtube", default=True),
@@ -3224,6 +3335,7 @@ _TRANG = {
     ],
     "🗄️ Kho clip gốc": [
         st.Page(_trang_dong_bo, title="Đồng bộ kênh gốc", icon="📥", url_path="dong-bo-kenh"),
+        st.Page(_trang_lich_tuan, title="Lịch đồng bộ tuần", icon="🗓️", url_path="lich-dong-bo-tuan"),
         st.Page(_trang_kho, title="Kho clip gốc", icon="🎬", url_path="kho-clip-goc"),
         st.Page(_trang_ds_kho, title="Danh sách video trong kho", icon="📋", url_path="danh-sach-kho"),
     ],
@@ -3243,16 +3355,16 @@ _TRANG_CAN_KHO = {"Quét YouTube", "Quét file trong máy", "Tìm video nghi v�
                   "Danh sách video trong kho"}
 
 if os.environ.get("TIMCLIP_UI_VE_MOI_TRANG") == "1":
-    # shortcut: AppTest.switch_page chỉ nhận trang dạng FILE nên bộ test vẽ MỌI trang trong 15 tab như trước 23/11;
+    # shortcut: AppTest.switch_page chỉ nhận trang dạng FILE nên bộ test vẽ MỌI trang trong 16 tab;
     # khi AppTest chuyển được trang dạng hàm thì bỏ nhánh này.
     with _khu_tren:
         _ve_khu_tren()
     _ve_o_kho()
     for _tab, _ham in zip(st.tabs(
-        ["📥 Đồng bộ kênh gốc", "⬇️ Tải video gốc", "🖼️ Tải thumbnail", "📺 Tải cả kênh", "🎞️ Ghép video gốc",
+        ["📥 Đồng bộ kênh gốc", "🗓️ Lịch đồng bộ tuần", "⬇️ Tải video gốc", "🖼️ Tải thumbnail", "📺 Tải cả kênh", "🎞️ Ghép video gốc",
          "🛠️ Video trong máy", "📝 Tiêu đề kênh", "🎬 Kho clip gốc", "📋 Danh sách video trong kho",
          "▶️ Quét YouTube", "📁 Quét file trong máy", "📜 Lịch sử", "📤 Gửi Google Sheets", "🔎 Tìm video nghi vấn", "📊 Thống kê"],
-    ), [_trang_dong_bo, _trang_tai_video, _trang_thumbnail, _trang_tai_ca_kenh, _trang_ghep, _trang_video_trong_may, _trang_tieu_de_kenh, _trang_kho, _trang_ds_kho, _trang_quet_youtube, _trang_quet_file, _trang_lich_su, _trang_gui_sheets, _trang_tim_nghi_van, _trang_thong_ke], strict=True):
+    ), [_trang_dong_bo, _trang_lich_tuan, _trang_tai_video, _trang_thumbnail, _trang_tai_ca_kenh, _trang_ghep, _trang_video_trong_may, _trang_tieu_de_kenh, _trang_kho, _trang_ds_kho, _trang_quet_youtube, _trang_quet_file, _trang_lich_su, _trang_gui_sheets, _trang_tim_nghi_van, _trang_thong_ke], strict=True):
         with _tab:
             _ham()
 else:

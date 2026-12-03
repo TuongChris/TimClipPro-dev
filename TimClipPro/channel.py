@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import json
+import logging
 import math
 import os
 import re
@@ -36,6 +37,7 @@ from typing import Callable, Iterable, Mapping, Optional
 from clip_metadata import (basename_compatible, extract_youtube_id, filename_fallback_parts,
                            valid_upload_date)
 from khoa import KhoaTienTrinh, chu_khoa_dang_giu
+import lich_tuan
 import youtube_api
 import ytdlp_chung
 from luu_tru import _thay_the, cap_nhat_json, day_xuong_dia, doc_json_an_toan, khoa_json
@@ -1437,6 +1439,25 @@ class ChannelSync:
              progress: Optional[Callable] = None,
              cancel_check: Optional[Callable] = None,
              thu_lai_han_che: bool = False) -> dict:
+        """Như _sync_mot_luot, xong thì nhớ link kênh cho lịch tuần (D-69)."""
+        r = self._sync_mot_luot(url, limit, progress, cancel_check, thu_lai_han_che)
+        if (self.data_dir and self.nho_lich_tuan and not r.get("da_huy")
+                and r.get("trang_thai") != "DA_HUY"):
+            try:
+                lich_tuan.nho_kenh(self.data_dir, self.dest, url)
+            except Exception as e:
+                logging.getLogger("channel").warning(
+                    "Không lưu được link kênh cho lịch tuần: %s", che_bi_mat(str(e))
+                )
+        return r
+
+    # Lượt do chính lịch tuần chạy đặt False: không ghi đè link người dùng vừa sửa / hàng vừa xoá giữa lượt.
+    nho_lich_tuan = True
+
+    def _sync_mot_luot(self, url: str, limit: Optional[int] = None,
+                      progress: Optional[Callable] = None,
+                      cancel_check: Optional[Callable] = None,
+                      thu_lai_han_che: bool = False) -> dict:
         """
         Đồng bộ kênh: chỉ tải video CHƯA có bản đã xác nhận trong kho.
         Trả về {'tong', 'moi', 'bo_qua', 'loi', 'thu_muc', 'da_huy',

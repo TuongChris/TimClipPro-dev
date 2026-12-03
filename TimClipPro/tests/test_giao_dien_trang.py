@@ -1,4 +1,4 @@
-"""Menu 5 nhóm / 15 trang (st.navigation, người dùng duyệt 23/11): mỗi lần vẽ lại CHỈ chạy trang đang mở; ô nhập giữ
+"""Menu 5 nhóm / 16 trang (st.navigation, người dùng duyệt 23/11): mỗi lần vẽ lại CHỈ chạy trang đang mở; ô nhập giữ
 giá trị khi chuyển trang. Bộ test khác vẽ mọi trang (TIMCLIP_UI_VE_MOI_TRANG, conftest) — test ở đây bỏ biến đó."""
 
 import ast
@@ -58,7 +58,7 @@ def test_mac_dinh_chi_chay_trang_quet_youtube(tmp_path, monkeypatch):
     assert any("Chưa có kho nào" in (w.value or "") for w in at.sidebar.warning)
 
 
-def test_che_do_bo_test_van_ve_du_15_tab_nhu_cu(tmp_path, monkeypatch):
+def test_che_do_bo_test_van_ve_du_16_tab_nhu_cu(tmp_path, monkeypatch):
     monkeypatch.setenv("TIMCLIP_UI_VE_MOI_TRANG", "1")
     monkeypatch.setenv("TIMCLIP_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("TIMCLIP_OUTPUT_DIR", str(tmp_path / "ketqua"))
@@ -66,10 +66,10 @@ def test_che_do_bo_test_van_ve_du_15_tab_nhu_cu(tmp_path, monkeypatch):
     assert not at.exception
     assert [t.label for t in at.tabs][:3] == [
         "📥 Đồng bộ kênh gốc",
+        "🗓️ Lịch đồng bộ tuần",
         "⬇️ Tải video gốc",
-        "🖼️ Tải thumbnail",
     ]
-    assert len(at.tabs) == 15
+    assert len(at.tabs) == 16
     assert _co_khoa(at, "o_links_tai") and _co_khoa(at, "quet_yt_links")
 
 
@@ -77,7 +77,7 @@ def _cay_app():
     return ast.parse(APP_PY.read_text(encoding="utf-8"))
 
 
-def test_menu_du_15_trang_moi_trang_mot_lan_5_nhom():
+def test_menu_du_16_trang_moi_trang_mot_lan_5_nhom():
     cay = _cay_app()
     ham_trang = {
         n.name
@@ -96,8 +96,8 @@ def test_menu_du_15_trang_moi_trang_mot_lan_5_nhom():
     duong = [
         next(k.value.value for k in c.keywords if k.arg == "url_path") for c in trang
     ]
-    assert sorted(dung) == sorted(ham_trang) and len(dung) == 15
-    assert len(set(duong)) == 15 and all(d.isascii() and " " not in d for d in duong)
+    assert sorted(dung) == sorted(ham_trang) and len(dung) == 16
+    assert len(set(duong)) == 16 and all(d.isascii() and " " not in d for d in duong)
     mac_dinh = [c for c in trang if any(k.arg == "default" for k in c.keywords)]
     assert len(mac_dinh) == 1 and mac_dinh[0].args[0].id == "_trang_quet_youtube"
 

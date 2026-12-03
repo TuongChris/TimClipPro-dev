@@ -15,6 +15,12 @@ rõ «thay D-xx», không sửa lịch sử. Đường dẫn `docs/…` không c
 - **P-7 Lịch sử có dòng «bóng»** (lượt quét trước D-27, kể cả dữ liệu THẬT của DEV PC2 từ 15/10): truy vấn CHỈ ĐỌC tìm job
   nhiều dòng cùng clip chồng vùng để kiểm lại tay — không quét lại tự động, không sửa dòng đã gửi Sheet.
 
+## D-69 Lịch đồng bộ kênh gốc mỗi tuần (người dùng, 2026-12-03)
+- Quyết định: Windows Task Scheduler chạy `cli.py dongbo-tuan` THỨ HAI 12:00 (máy tắt thì chạy bù khi bật lại): đồng bộ TUẦN TỰ từng kênh đang bật (chỉ tải video mới) rồi «Bổ sung» clip mới vào ĐÚNG kho có thư mục đó (không tạo kho mới).
+- Link kênh ↔ thư mục kho lưu ở `data/lich_dong_bo.json`; tool tự nhớ sau mỗi lượt đồng bộ (`ChannelSync.sync`), người dùng sửa/bật/tắt ở trang «🗓️ Lịch đồng bộ tuần» (nút «Chạy ngay» mở cửa sổ CLI riêng).
+- Chốt: kênh đã đồng bộ trong 6 ngày thì bỏ qua (lịch chạy 2 lần không tải lại); YouTube chặn → dừng cả lượt (mã 3); máy đang quét/dựng kho → mã 2, file .bat chờ 30 phút thử lại tối đa 12 lần; kho chưa có vân tay → chỉ tải; khoá `lich_dong_bo_chay.lock` chống hai lượt chạy chồng. Kho dùng `_ap_dung_kho` (không đổi kho đang chọn của giao diện).
+- File chạy + đăng ký lịch NGOÀI Git (`C:\Dev\TimClipPro_DevState`: `TimClipPro_DEV_LichTuan.bat`, `DANG_KY_LICH_TUAN.bat` — người dùng tự bấm). Code do Codex viết (chỉ văn bản), Claude kiểm + test.
+
 ## D-68 «🖼️ Tải kèm thumbnail» ở trang «Tải video gốc» (người dùng, 2026-11-28)
 - Quyết định: một ô tick (tắt mặc định, nhớ trong phiên) — dán link, bấm tải là được video (hoặc audio / đoạn cắt) VÀ thumbnail vào cùng thư mục. Ảnh chỉ lấy cho link tải XONG; ảnh đã có thì bỏ qua; tên ảnh giữ như D-47 (`<mã>.jpg`).
 - Cách làm: `tai_video_goc.kem_thumbnail(ham, …)` bọc `tai_nhieu` / `cat_video_goc.tai_doan` rồi gọi lại `tai_nhieu(thumbnail=True, bo_qua_da_co=True)`; dòng ảnh mang `la_anh_kem` (không đếm là video). Không thêm đường tải mới.

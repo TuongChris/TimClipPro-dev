@@ -22,6 +22,7 @@ import uuid
 import bao_cao_v2
 import don_dep
 import lich_su
+import lich_tuan
 import maintenance_gate
 import nhat_ky
 import outbox
@@ -258,6 +259,7 @@ def _main():
         "lenh",
         choices=[
             "kenh",
+            "dongbo-tuan",
             "taodb",
             "themclip",
             "youtube",
@@ -480,6 +482,45 @@ def _main():
         finally:
             if a.log:
                 nhat_ky.dong_nhat_ky()
+        return
+
+    if a.lenh == "dongbo-tuan":
+        def dong_bo(url, thu_muc):
+            cs = ChannelSync(
+                thu_muc,
+                player_clients=list(eng.config.ytdlp_player_clients),
+                cau_hinh_mang=eng.cau_hinh_mang(),
+                data_dir=eng.data_dir,
+            )
+            cs.nho_lich_tuan = False
+            with maintenance_gate.vao_cong_cua(eng, "đồng bộ kênh"):
+                return cs.sync(url, None, in_tien_do)
+
+        def tim_kho(thu_muc):
+            khoa_muc = lich_tuan.khoa_thu_muc(thu_muc)
+            for k in eng.list_khos():
+                muc = k.get("thu_muc", "")
+                if (muc and muc.strip().strip('"').strip()
+                        and k.get("co_van_tay")
+                        and lich_tuan.khoa_thu_muc(muc) == khoa_muc):
+                    return k["ten"]
+            return ""
+
+        def them_clip(ten, thu_muc):
+            eng._ap_dung_kho(ten)
+            return eng.build_database(thu_muc, "add", in_tien_do)
+
+        bc = lich_tuan.chay_tuan(
+            eng.data_dir, dong_bo=dong_bo, tim_kho=tim_kho, them_clip=them_clip
+        )
+        print("\nTóm tắt:")
+        for dong in bc["dong"]:
+            print(dong)
+        if os.environ.get("TIMCLIP_CHO_DONG_CUA_SO") == "1":   # cửa sổ «Chạy ngay»: đọc xong kết quả mới đóng
+            with contextlib.suppress(EOFError):
+                input("\nBấm Enter để đóng cửa sổ...")
+        if bc["ma_thoat"]:
+            raise SystemExit(bc["ma_thoat"])
         return
 
     if a.lenh == "kenh":
