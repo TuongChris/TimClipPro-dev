@@ -26,7 +26,7 @@ sang `docs/ai/handoff/LICH_SU_PC2.md` (tạo khi cần). Không ghi bí mật, l
   tạm; dữ liệu thật chỉ dùng trong app DEV vận hành.
 
 ## Tiếp theo
-0s. 03/12: lịch đồng bộ kênh mỗi tuần (D-69, `feature/pc2/dong-bo-tuan`) — chờ duyệt gộp + DEV; người dùng «Chạy ngay» lượt đầu rồi bấm `DANG_KY_LICH_TUAN.bat`.
+0s. 03/12: lịch đồng bộ kênh mỗi tuần (D-69, `feature/pc2/dong-bo-tuan`) — GỘP `85b539f`, DEV 03/12 17:10 (sao lưu `data_20261203_170953`); người dùng dán link, «Chạy ngay» lượt đầu rồi bấm `DANG_KY_LICH_TUAN.bat`.
 0r. 28/11: «🖼️ Tải kèm thumbnail» (D-68, `feature/pc2/tai-kem-thumbnail`) — GỘP `3b55feb`, DEV 28/11 16:19 (sao lưu `data_20261128_161858`) — người dùng thử YouTube 29/11: ĐẠT (video + ảnh).
 0o. 25/11 (đêm, toàn quyền): khảo sát 25 đề tài + 66 việc nhỏ (D-65; `C:\Dev\pc2_test_runs\2026-11-24_khao_sat_nang_cap`) + 5 nhánh đêm gộp ở `fix/pc2/gop-dem-2511`. Người dùng: thử theo `C:\Dev\Tool_Quet\BAO_CAO_SANG_25_11.md`;
     → 25/11 người dùng quyết (D-66): giữ đoạn quanh mốc; không sao lưu ngoài máy; giữ mặc định D-65; DT-02 → DT-04 → DT-03.
